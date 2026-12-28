@@ -9,7 +9,7 @@ Output:
     Updates data/gpi_vs_lfpr.csv with fresh female_lfpr values
 
 Notes:
-    Indicator: SL.TLF.CACT.FE.ZS (Labor force participation rate, female, % of female population ages 15+)
+    Indicator: SL.TLF.CACT.FE.ZS (Female labor force participation, ages 15+)
     Fetches the most recent non-null observation per country.
     Preserves existing GPI, region, pop_millions, and highlight columns.
 """
@@ -17,8 +17,8 @@ Notes:
 import csv
 import json
 import sys
-from urllib.request import urlopen, Request
 from urllib.error import URLError
+from urllib.request import Request, urlopen
 
 API_BASE = "https://api.worldbank.org/v2"
 LFPR_INDICATOR = "SL.TLF.CACT.FE.ZS"
@@ -54,7 +54,15 @@ def fetch_indicator(indicator, per_page=500):
 
 def main():
     print("Reading existing gpi_vs_lfpr.csv...")
-    fieldnames = ["iso3", "economy", "gpi", "female_lfpr", "region", "pop_millions", "highlight"]
+    fieldnames = [
+        "iso3",
+        "economy",
+        "gpi",
+        "female_lfpr",
+        "region",
+        "pop_millions",
+        "highlight",
+    ]
     with open(INPUT_FILE, newline="") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
@@ -87,7 +95,7 @@ def main():
             missing.append(iso3)
 
     if missing:
-        print(f"  Warning: No LFPR data for {len(missing)} countries: {', '.join(missing)}")
+        print(f"  No LFPR data for {len(missing)} countries: {', '.join(missing)}")
 
     with open(INPUT_FILE, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(fieldnames))
