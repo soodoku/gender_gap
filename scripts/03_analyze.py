@@ -35,7 +35,7 @@ def summary_stats(data):
     # Population-weighted mean
     pw_mean = sum(g * p for g, p in zip(gpis, pops)) / sum(pops)
 
-    # Population-weighted median (interpolated)
+    # Population-weighted median (first value reaching half the weight)
     sorted_data = sorted(zip(gpis, pops), key=lambda x: x[0])
     cum_pop = 0
     half = sum(pops) / 2
@@ -70,7 +70,7 @@ def summary_stats(data):
         "at_parity": at_parity,
         "pct_above": 100 * above_parity / n,
         "total_pop_millions": sum(pops),
-        # Share of world population in female-majority-enrollment countries
+        # Share of covered population in economies above parity
         "pop_share_above": 100
         * sum(p for g, p in zip(gpis, pops) if g > 1.0)
         / sum(pops),
@@ -97,7 +97,7 @@ def by_group(data, key):
             "n": len(g),
             "mean": statistics.mean(g),
             "median": statistics.median(g),
-            "stdev": statistics.stdev(g) if len(g) > 1 else 0,
+            "stdev": statistics.stdev(g) if len(g) > 1 else None,
             "min": min(g),
             "max": max(g),
             "pop_weighted_mean": pw,
@@ -123,7 +123,7 @@ def extremes(data, n=10):
 def reversal_analysis(data):
     """
     Characterize the 'reversal': where GPI > 1 by a wide margin,
-    meaning women substantially outnumber men in tertiary enrollment.
+    meaning a substantially higher female gross enrollment rate.
     """
     above_120 = [r for r in data if r["gpi"] >= 1.20]
     above_140 = [r for r in data if r["gpi"] >= 1.40]
@@ -150,7 +150,7 @@ def reversal_analysis(data):
 
 
 def big_country_table(data, threshold=50):
-    """Countries with pop > threshold (millions)."""
+    """Countries with pop >= threshold (millions)."""
     big = [r for r in data if r["pop_millions"] >= threshold]
     big.sort(key=lambda r: -r["pop_millions"])
     return [(r["economy"], r["pop_millions"], r["gpi"], r["region"]) for r in big]
@@ -164,10 +164,12 @@ def main():
 
     print("=" * 72)
     print("TERTIARY ENROLLMENT GPI — CROSS-COUNTRY ANALYSIS")
-    print("Source: World Bank (SE.ENR.TERT.FM.ZS), most recent year available")
+    print("Source: World Bank (SE.ENR.TERT.FM.ZS), latest gross enrollment rates")
     print("=" * 72)
 
     # 1. Summary
+    years = [int(r["year"]) for r in data]
+    print(f"Observation years: {min(years)}–{max(years)}")
     s = summary_stats(data)
     print(f"\n{'─' * 40}")
     print("OVERALL SUMMARY")
@@ -216,14 +218,14 @@ def main():
 
     # 4. Extremes
     print(f"\n{'─' * 40}")
-    print("BOTTOM 10 (male-dominated)")
+    print("BOTTOM 10 (lowest GPI)")
     print(f"{'─' * 40}")
     ext = extremes(data)
     for name, gpi, rgn in ext["bottom_10"]:
         print(f"  {name:<35} {gpi:.3f}  ({rgn})")
 
     print(f"\n{'─' * 40}")
-    print("TOP 10 (female-dominated)")
+    print("TOP 10 (highest GPI)")
     print(f"{'─' * 40}")
     for name, gpi, rgn in ext["top_10"]:
         print(f"  {name:<35} {gpi:.3f}  ({rgn})")
@@ -249,7 +251,7 @@ def main():
     print(f"{'─' * 40}")
     print(f"  {'Country':<25} {'Pop(M)':>7} {'GPI':>6} {'Region'}")
     for name, pop, gpi, rgn in big_country_table(data):
-        direction = "F>M" if gpi > 1 else "M>F"
+        direction = "F>M" if gpi > 1 else "M>F" if gpi < 1 else "F=M"
         print(f"  {name:<25} {pop:>7.0f} {gpi:>6.3f} [{direction}]  {rgn}")
 
     # 7. Export JSON for visualization
@@ -260,6 +262,7 @@ def main():
                 "economy": r["economy"],
                 "iso3": r["iso3"],
                 "gpi": r["gpi"],
+                "year": int(r["year"]),
                 "pop": r["pop_millions"],
                 "region": r["region"],
                 "income": r["income_group"],

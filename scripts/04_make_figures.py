@@ -42,7 +42,6 @@ MALE = "#4a90d9"
 PARITY = "#555555"
 GOLD = "#b8860b"
 BG = "white"
-MENA = "#2a8a6a"
 
 REGION_COLORS = {
     "Sub-Saharan Africa": "#4a90d9",
@@ -130,13 +129,14 @@ fig, (ax_hist, ax_strip) = plt.subplots(
 )
 
 gpis = [r["gpi"] for r in data]
-bins = np.round(np.arange(0.3, 1.95, 0.05), 2)
+bins = np.arange(0, np.ceil(max(gpis) * 20) + 2) / 20
 colors_hist = [FEMALE if b >= 1.0 else MALE for b in bins[:-1]]
 n, _, patches = ax_hist.hist(gpis, bins=bins, edgecolor="white", linewidth=0.5)
 for patch, c in zip(patches, colors_hist):
     patch.set_facecolor(c)
     patch.set_alpha(0.8)
 
+ax_hist.set_ylim(0, n.max() * 1.2)
 ax_hist.axvline(1.0, color=PARITY, linewidth=1.5, linestyle="--", alpha=0.7)
 ax_hist.axvline(np.median(gpis), color=GOLD, linewidth=1.5, linestyle="-", alpha=0.9)
 ax_hist.annotate(
@@ -158,29 +158,25 @@ ax_hist.annotate(
     textcoords="offset points",
 )
 ax_hist.set_ylabel("Number of countries")
-ax_hist.set_xlim(0.3, 1.9)
+ax_hist.set_xlim(0, bins[-1])
 ax_hist.set_xticks([])
 ax_hist.spines["bottom"].set_visible(False)
 ax_hist.set_title(
-    "Distribution of Tertiary Enrollment GPI across 203 Countries", pad=12
+    f"Distribution of Tertiary Enrollment GPI across {len(data)} Economies", pad=12
 )
 
+rng = np.random.default_rng(2020)
 maxpop = max(d["pop"] for d in data)
 for r in data:
     size = max(8, min(120, 8 + np.sqrt(r["pop"] / maxpop) * 120))
     color = FEMALE if r["gpi"] >= 1.0 else MALE
+    r["y"] = rng.uniform(0.15, 0.85)
     ax_strip.scatter(
-        r["gpi"],
-        0.5 + np.random.uniform(-0.35, 0.35),
-        s=size,
-        c=color,
-        alpha=0.6,
-        edgecolors="none",
-        zorder=3,
+        r["gpi"], r["y"], s=size, c=color, alpha=0.6, edgecolors="none", zorder=3
     )
 
 ax_strip.axvline(1.0, color=PARITY, linewidth=1.5, linestyle="--", alpha=0.7)
-ax_strip.set_xlim(0.3, 1.9)
+ax_strip.set_xlim(0, bins[-1])
 ax_strip.set_ylim(0, 1)
 ax_strip.set_yticks([])
 ax_strip.set_xlabel("Gender Parity Index (GPI)")
@@ -202,7 +198,7 @@ for r in data:
         name, ha, dx, dy = labels[r["iso3"]]
         ax_strip.annotate(
             name,
-            xy=(r["gpi"], 0.5),
+            xy=(r["gpi"], r["y"]),
             fontsize=7,
             color="#333333",
             ha=ha,
@@ -331,8 +327,8 @@ for r in big:
 ax.set_yticks(y_pos)
 ax.set_yticklabels(names, fontsize=9)
 ax.set_xlabel("Gender Parity Index (GPI)")
-ax.set_xlim(0.45, 1.5)
-ax.set_title("GPI for Countries with Population > 50M", pad=12)
+ax.set_xlim(min(r["gpi"] for r in big) - 0.05, max(r["gpi"] for r in big) + 0.12)
+ax.set_title("GPI for Countries with Population ≥ 50M", pad=12)
 ax.spines["top"].set_visible(False)
 ax.spines["right"].set_visible(False)
 for i, r in enumerate(big):
@@ -340,7 +336,7 @@ for i, r in enumerate(big):
     ax.text(
         r["gpi"] + 0.02,
         i,
-        f'{r["gpi"]:.1f}',
+        f'{r["gpi"]:.3f}',
         va="center",
         fontsize=8,
         color=color,
@@ -411,27 +407,24 @@ for c in hist:
         vals = [ts[y] for y in yrs]
         style = highlight_countries[c["iso3"]]
         ax_top.plot(
-            yrs, vals, color=style["color"], lw=style["lw"], alpha=0.9, zorder=5
-        )
-        ax_top.annotate(
-            style["label"],
-            xy=(yrs[-1], vals[-1]),
-            fontsize=8,
+            yrs,
+            vals,
             color=style["color"],
-            fontweight="bold",
-            xytext=(6, 0),
-            textcoords="offset points",
-            va="center",
-            zorder=6,
+            lw=style["lw"],
+            alpha=0.9,
+            zorder=5,
+            label=style["label"],
         )
 
+ax_top.legend(loc="upper left", bbox_to_anchor=(1, 1), fontsize=8, frameon=False)
 ax_top.axhline(1.0, color=PARITY, linewidth=1.5, linestyle="--", alpha=0.5, zorder=2)
 ax_top.annotate("Parity", xy=(1972, 1.02), fontsize=9, color=PARITY)
-ax_top.set_xlim(1970, 2030)
+ax_top.set_xlim(years.min(), years.max())
 ax_top.set_ylim(0, 2.1)
 ax_top.set_ylabel("Gender Parity Index")
 ax_top.set_title(
-    "The Long March Past Parity: Tertiary Enrollment GPI, 1970–2024", pad=12
+    f"The Long March Past Parity: Tertiary Enrollment GPI, {years.min()}–{years.max()}",
+    pad=12,
 )
 ax_top.spines["top"].set_visible(False)
 ax_top.spines["right"].set_visible(False)
@@ -461,6 +454,8 @@ for c in hist:
         consistent_countries.append(c)
 
 n_consistent = len(consistent_countries)
+if not n_consistent:
+    raise ValueError("No economies cover every snapshot")
 pct_above = []
 n_above_list = []
 
@@ -496,9 +491,10 @@ for x, pct, na in zip(snapshot_years_display, pct_above, n_above_list):
 ax_bot.set_xlim(1987, 2023)
 ax_bot.set_ylim(-10, 100)
 ax_bot.set_ylabel("% of countries with GPI > 1")
-ax_bot.set_xlabel("Year")
+ax_bot.set_xlabel("Target year (nearest observation within two years)")
 ax_bot.set_title(
-    f"Share of Countries Where Women Outnumber Men (N={n_consistent} countries)", pad=10
+    f"Share with Higher Female Gross Enrollment Rates ({n_consistent} Economies)",
+    pad=10,
 )
 ax_bot.spines["top"].set_visible(False)
 ax_bot.spines["right"].set_visible(False)
@@ -532,11 +528,11 @@ for r in lfpr_data:
 
 # Label highlights
 label_offsets = {
-    "JOR": (8, -8),
+    "JOR": (12, 1),
     "IRN": (-10, 8),
     "EGY": (8, 5),
     "TUN": (8, -5),
-    "DZA": (-10, -10),
+    "DZA": (-10, -15),
     "QAT": (8, 5),
     "IND": (8, -8),
     "JPN": (-8, 8),
@@ -564,28 +560,7 @@ for r in lfpr_data:
 ax.axvline(1.0, color=PARITY, linewidth=1.2, linestyle="--", alpha=0.4)
 ax.axhline(50, color="#999999", linewidth=1, linestyle=":", alpha=0.5)
 
-# Quadrant labels
-ax.text(
-    0.55,
-    85,
-    "Low GPI, High LFPR\n(Sub-Saharan Africa)",
-    fontsize=8,
-    color="#555555",
-    style="italic",
-)
-ax.text(
-    1.35,
-    8,
-    "High GPI, Low LFPR\n(The MENA puzzle)",
-    fontsize=8,
-    color=MENA,
-    style="italic",
-    fontweight="bold",
-)
-
 # Legend
-
-
 legend_items = [
     Line2D(
         [0],
@@ -610,18 +585,21 @@ ax.legend(
     labelcolor="#333333",
 )
 
-ax.set_xlabel("Tertiary Enrollment GPI (higher = more women enrolled)")
+ax.set_xlabel("Gross tertiary enrollment rate ratio (female / male)")
 ax.set_ylabel("Female Labor Force Participation Rate (%)")
-ax.set_title("Educated but Not Employed: GPI vs. Female LFPR", pad=12)
-ax.set_xlim(0.6, 1.9)
-ax.set_ylim(5, 90)
+ax.set_title("Tertiary Enrollment GPI and Female Labor Force Participation", pad=12)
+ax.set_xlim(
+    min(0.6, min(r["gpi"] for r in lfpr_data) - 0.05),
+    max(1.9, max(r["gpi"] for r in lfpr_data) + 0.05),
+)
+ax.set_ylim(0, 100)
 ax.spines["top"].set_visible(False)
 ax.spines["right"].set_visible(False)
 
 ax.text(
     0.99,
     0.02,
-    "Note: Gulf state LFPR includes large expat workforce",
+    "Observations may refer to different years.",
     transform=ax.transAxes,
     fontsize=7,
     color="#666666",

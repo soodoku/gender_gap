@@ -11,7 +11,7 @@ Output:
 Notes:
     Indicator: SL.TLF.CACT.FE.ZS (Female labor force participation, ages 15+)
     Fetches the most recent non-null observation per country.
-    Preserves existing GPI, region, pop_millions, and highlight columns.
+    Joins the local GPI snapshot and preserves the selection and highlights.
 """
 
 import csv
@@ -54,15 +54,8 @@ def fetch_indicator(indicator, per_page=500):
 
 def main():
     print("Reading existing gpi_vs_lfpr.csv...")
-    fieldnames = [
-        "iso3",
-        "economy",
-        "gpi",
-        "female_lfpr",
-        "region",
-        "pop_millions",
-        "highlight",
-    ]
+    with open("data/gpi_tertiary_enrollment.csv", newline="") as f:
+        education = {r["iso3"]: r for r in csv.DictReader(f) if r["gpi"]}
     with open(INPUT_FILE, newline="") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
@@ -80,29 +73,25 @@ def main():
     for r in lfpr_data:
         iso3 = r.get("countryiso3code") or r["country"]["id"]
         if r["value"] is not None:
-            lfpr_map[iso3] = round(r["value"])
+            lfpr_map[iso3] = (round(r["value"]), r["date"])
 
     print(f"  Got LFPR for {len(lfpr_map)} countries")
 
-    updated = 0
-    missing = []
+    # Never silently combine stale and refreshed values.
     for row in rows:
         iso3 = row["iso3"]
-        if iso3 in lfpr_map:
-            row["female_lfpr"] = lfpr_map[iso3]
-            updated += 1
-        else:
-            missing.append(iso3)
-
-    if missing:
-        print(f"  No LFPR data for {len(missing)} countries: {', '.join(missing)}")
+        if iso3 not in education or iso3 not in lfpr_map:
+            raise ValueError(f"Missing GPI or LFPR for {iso3}. Snapshot unchanged.")
+        row["gpi"] = education[iso3]["gpi"]
+        row["gpi_year"] = education[iso3]["year"]
+        row["female_lfpr"], row["lfpr_year"] = lfpr_map[iso3]
 
     with open(INPUT_FILE, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(fieldnames))
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
 
-    print(f"  Updated {updated} LFPR values in {INPUT_FILE}")
+    print(f"  Updated {len(rows)} LFPR values in {INPUT_FILE}")
     print("Done.")
 
 
