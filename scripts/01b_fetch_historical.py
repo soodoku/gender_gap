@@ -15,8 +15,8 @@ This script fetches the complete time series (not just most recent value).
 import csv
 import json
 import sys
-from urllib.request import urlopen, Request
 from urllib.error import URLError
+from urllib.request import Request, urlopen
 
 API_BASE = "https://api.worldbank.org/v2"
 INDICATOR = "SE.ENR.TERT.FM.ZS"
@@ -31,7 +31,9 @@ def api_get(url):
 
 def fetch_all_indicator_data(indicator, per_page=1000):
     """Fetch all country-level data for an indicator (all years, all countries)."""
-    url = f"{API_BASE}/country/all/indicator/{indicator}?format=json&per_page={per_page}"
+    url = (
+        f"{API_BASE}/country/all/indicator/{indicator}?format=json&per_page={per_page}"
+    )
     pages = []
     page = 1
     while True:
@@ -102,16 +104,18 @@ def main():
         years = sorted(data.keys())
         if len(years) < 2:
             continue
-        rows.append({
-            "iso3": iso3,
-            "economy": info["economy"],
-            "region": info["region"],
-            "year": years[-1],
-            "gpi": data[years[-1]],
-            "first_year": years[0],
-            "n_obs": len(years),
-            "data": data,
-        })
+        rows.append(
+            {
+                "iso3": iso3,
+                "economy": info["economy"],
+                "region": info["region"],
+                "year": years[-1],
+                "gpi": data[years[-1]],
+                "first_year": years[0],
+                "n_obs": len(years),
+                "data": data,
+            }
+        )
 
     rows.sort(key=lambda x: x["economy"])
 
@@ -120,20 +124,22 @@ def main():
         w.writerow(["iso3", "economy", "region", "year", "gpi"])
         for row in rows:
             for year in sorted(row["data"].keys()):
-                w.writerow([
-                    row["iso3"],
-                    row["economy"],
-                    row["region"],
-                    year,
-                    f"{row['data'][year]:.4f}",
-                ])
+                w.writerow(
+                    [
+                        row["iso3"],
+                        row["economy"],
+                        row["region"],
+                        year,
+                        f"{row['data'][year]:.4f}",
+                    ]
+                )
 
     n_countries = len(rows)
     total_obs = sum(r["n_obs"] for r in rows)
     n_10plus = sum(1 for r in rows if r["n_obs"] >= 10)
     n_1990 = sum(1 for r in rows if r["first_year"] <= 1990)
 
-    print(f"\nWrote data/gpi_historical.csv")
+    print("\nWrote data/gpi_historical.csv")
     print(f"  Countries: {n_countries}")
     print(f"  Total observations: {total_obs}")
     print(f"  Countries with 10+ years: {n_10plus}")

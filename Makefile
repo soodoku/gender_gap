@@ -10,7 +10,7 @@ data:
 historical:
 	$(PYTHON) scripts/01b_fetch_historical.py
 
-lfpr:
+lfpr: data
 	$(PYTHON) scripts/02_fetch_lfpr.py
 
 analyze: data

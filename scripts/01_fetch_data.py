@@ -25,8 +25,8 @@ Notes:
 import csv
 import json
 import sys
-from urllib.request import urlopen, Request
 from urllib.error import URLError
+from urllib.request import Request, urlopen
 
 API_BASE = "https://api.worldbank.org/v2"
 INDICATOR = "SE.ENR.TERT.FM.ZS"
@@ -101,15 +101,19 @@ def main():
     with open("data/gpi_tertiary_enrollment_raw.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["iso3", "country", "year", "gpi"])
-        for r in sorted(gpi_data, key=lambda x: x.get("countryiso3code") or x["country"]["id"]):
+        for r in sorted(
+            gpi_data, key=lambda x: x.get("countryiso3code") or x["country"]["id"]
+        ):
             iso3 = r.get("countryiso3code") or r["country"]["id"]
-            w.writerow([
-                iso3,
-                r["country"]["value"],
-                r["date"],
-                r["value"] if r["value"] is not None else "",
-            ])
-    print(f"  Wrote data/gpi_tertiary_enrollment_raw.csv")
+            w.writerow(
+                [
+                    iso3,
+                    r["country"]["value"],
+                    r["date"],
+                    r["value"] if r["value"] is not None else "",
+                ]
+            )
+    print("  Wrote data/gpi_tertiary_enrollment_raw.csv")
 
     # Write cleaned
     rows = []
@@ -119,27 +123,43 @@ def main():
         region = meta.get("region", "")
         if region in ("", "Aggregates"):
             continue
-        rows.append({
-            "economy": r["country"]["value"],
-            "year": r["date"],
-            "iso3": iso3,
-            "gpi": r["value"] if r["value"] is not None else "",
-            "region": region,
-            "income_group": meta.get("income_group", ""),
-            "pop_millions": f'{pop_map.get(iso3, ""):.2f}' if iso3 in pop_map else "",
-        })
+        rows.append(
+            {
+                "economy": r["country"]["value"],
+                "year": r["date"],
+                "iso3": iso3,
+                "gpi": r["value"] if r["value"] is not None else "",
+                "region": region,
+                "income_group": meta.get("income_group", ""),
+                "pop_millions": (
+                    f'{pop_map.get(iso3, ""):.2f}' if iso3 in pop_map else ""
+                ),
+            }
+        )
 
     rows.sort(key=lambda x: x["economy"])
 
     with open("data/gpi_tertiary_enrollment.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=[
-            "economy", "year", "iso3", "gpi", "region", "income_group", "pop_millions"
-        ])
+        w = csv.DictWriter(
+            f,
+            fieldnames=[
+                "economy",
+                "year",
+                "iso3",
+                "gpi",
+                "region",
+                "income_group",
+                "pop_millions",
+            ],
+        )
         w.writeheader()
         w.writerows(rows)
 
     n_with_gpi = sum(1 for r in rows if r["gpi"] != "")
-    print(f"  Wrote data/gpi_tertiary_enrollment.csv ({len(rows)} countries, {n_with_gpi} with GPI)")
+    print(
+        f"  Wrote data/gpi_tertiary_enrollment.csv ({len(rows)} countries,"
+        f" {n_with_gpi} with GPI)"
+    )
     print("Done.")
 
 
